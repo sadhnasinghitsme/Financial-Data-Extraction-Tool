@@ -1,5 +1,6 @@
 import ollama
 import json
+import re
 import pandas as pd
 
 
@@ -7,18 +8,27 @@ def extract_financial_data(text):
     prompt = get_prompt_financial() + text
 
     response = ollama.chat(
-        model="llama3",
+        model="phi3:mini",
         messages=[{"role": "user", "content": prompt}]
     )
 
     content = response["message"]["content"]
 
+    # Strip markdown code fences if present
+    content = re.sub(r"```(?:json)?\s*", "", content).strip()
+
     try:
         data = json.loads(content)
         return pd.DataFrame(data.items(), columns=["Measure", "Value"])
-
     except (json.JSONDecodeError, IndexError):
-        pass
+        # Try extracting just the JSON object
+        match = re.search(r"\{.*\}", content, re.DOTALL)
+        if match:
+            try:
+                data = json.loads(match.group())
+                return pd.DataFrame(data.items(), columns=["Measure", "Value"])
+            except json.JSONDecodeError:
+                pass
 
     return pd.DataFrame({
         "Measure": ["Company Name", "Stock Symbol", "Revenue", "Net Income", "EPS"],
