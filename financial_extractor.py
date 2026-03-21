@@ -1,18 +1,23 @@
-import ollama
 import json
 import re
+import os
 import pandas as pd
+from groq import Groq
+from dotenv import load_dotenv
+
+load_dotenv()
 
 
 def extract_financial_data(text):
     prompt = get_prompt_financial() + text
 
-    response = ollama.chat(
-        model="phi3:mini",
+    client = Groq(api_key=os.environ.get("GROQ_API_KEY"))
+    response = client.chat.completions.create(
+        model="llama3-8b-8192",
         messages=[{"role": "user", "content": prompt}]
     )
 
-    content = response["message"]["content"]
+    content = response.choices[0].message.content
 
     # Strip markdown code fences if present
     content = re.sub(r"```(?:json)?\s*", "", content).strip()
